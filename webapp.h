@@ -665,11 +665,11 @@ footer {
 <script>
 // ===== AI START =====
 const LEVELS = [
-  { name: 'Normal',          min: -Infinity, range: 'below 27°C' },
-  { name: 'Caution',         min: 27,        range: '27–32°C' },
-  { name: 'Extreme caution', min: 33,        range: '33–41°C' },
-  { name: 'Danger',          min: 42,        range: '42–51°C' },
-  { name: 'Extreme danger',  min: 52,        range: '52°C and above' }
+  { name: 'Safe',          min: -Infinity, range: 'below 27°C' },
+  { name: 'Normal',         min: 27,        range: '27–32°C' },
+  { name: 'Caution', min: 33,        range: '33–39°C' },
+  { name: 'Danger',          min: 40,        range: '40–51°C' },
+  { name: 'Extreme Danger',  min: 52,        range: '52°C and above' }
 ];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
