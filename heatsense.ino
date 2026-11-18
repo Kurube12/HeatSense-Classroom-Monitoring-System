@@ -35,15 +35,15 @@
 // USE_OWN_WIFI: the ESP32 makes its OWN WiFi network. Its address is always 192.168.4.1
 // JOIN_WIFI:    the ESP32 joins a WiFi that you already have (a router or a phone hotspot)
 const bool USE_OWN_WIFI = true;
-const bool JOIN_WIFI    = false;
+const bool JOIN_WIFI    = true;
 
 // Used when USE_OWN_WIFI is true. The password needs at least 8 characters.
 const char* AP_SSID = "HeatSense";
 const char* AP_PASS = "heatsense123";
 
 // Used when JOIN_WIFI is true (the ESP32 only works with 2.4 GHz WiFi)
-const char* WIFI_SSID = "YOUR_WIFI_NAME";
-const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
+const char* WIFI_SSID = "CAMS♡";
+const char* WIFI_PASS = "dikoalam!!";
 
 // ===== GOOGLE SHEET LOGGING =====
 // Saves one row to a Google Sheet every LOG_MS: the time, each sensor's T / H / HI, the average and the level.
@@ -55,9 +55,9 @@ const char* WIFI_PASS = "YOUR_WIFI_PASSWORD";
 //   4. Set LOG_TO_SHEET to true
 // If the internet is down, rows wait in memory (up to 2 hours) and are sent when it comes back.
 // They are lost if the ESP32 restarts before they are sent.
-const bool LOG_TO_SHEET = false;
-const char* SHEET_URL = "PASTE_YOUR_WEB_APP_URL_HERE";   // looks like https://script.google.com/macros/s/.../exec
-const char* SHEET_KEY = "change-this-secret-word";       // must be the same as SECRET in the Google script
+const bool LOG_TO_SHEET = true;
+const char* SHEET_URL = "https://script.google.com/macros/s/AKfycbxll2WBQoBvI25YNS846WT1C8_etgKIgsgx4bX9B5Gik-JEJTVtR0xHn8NFl0B_5i2uig/exec";   // looks like https://script.google.com/macros/s/.../exec
+const char* SHEET_KEY = "heatsense-password";       // must be the same as SECRET in the Google script
 const unsigned long LOG_MS = 60000;                      // save one row every minute
 
 // ===== Pins (same as your current circuit) =====
@@ -164,8 +164,8 @@ int16_t histH[NUM_SENSORS + 1][MAX_SAMPLES];   // humidity x 10
 int histCount = 0;
 int histNext = 0;
 
-const char* LEVEL_TEXT[] = {"SAFE", "SAFE", "CAUTION", "DANGER!!", "X-DANGER!!"};
-const char* SHORT_LEVEL[] = {"SAFE", "SAFE", "CAUTION", "DANGER", "X-DANGER"};   // fits the LCD
+const char* LEVEL_TEXT[] = {"SAFE", "NORMAL", "CAUTION", "DANGER!!", "X-DANGER!!"};
+const char* SHORT_LEVEL[] = {"SAFE", "NORMAL", "CAUTION", "DANGER", "X-DANGER"};   // fits the LCD
 
 /* ---------- buzzer ---------- */
 
