@@ -464,6 +464,9 @@ footer {
   font-weight: 600;
 }
 .notice[hidden] { display: none; }
+.notice strong { display: block; }
+.notice .notice-tips { display: block; font-weight: 500; margin-top: 2px; }
+.notice small { display: block; margin-top: 2px; font-weight: 400; opacity: .75; }
 .notice button {
   padding: 0 8px;
   border: 0;
@@ -634,15 +637,15 @@ footer {
         <label><input type="checkbox" id="snd" checked> Sound and vibration</label>
         <button id="testAlert" type="button">Test the alert</button>
       </div>
-      <p class="hint">When the heat index reaches Danger, this page gives a short beep. If it stays in Danger for 2 minutes, it shows a flashing red and black alert and sounds a siren until you press “I understand”. Keep this page open and the screen on. A phone cannot sound a web page that is closed or locked, and iPhones do not allow vibration from a web page.</p>
-    </fieldset>
-    <fieldset>
-      <legend>Data</legend>
       <div class="row">
-        <button id="exp" type="button">Download CSV</button>
-        <button id="clr" type="button">Clear data</button>
+        <button id="notifOn" type="button" hidden>Turn on device notifications</button>
+        <button id="testNotif" type="button">Test device notification</button>
       </div>
-      <p class="hint">Download CSV saves the readings this page has collected (about the last 6 hours) so you can open them in Excel. Clear data only clears this page.</p>
+      <p class="hint" id="notifStat"></p>
+      <p class="hint">When the heat index reaches Danger, this page gives a short beep. If it stays in Danger for 2 minutes, it shows a flashing red and black alert and sounds a siren until you press “I understand”. Danger alerts also show a short notice with what to do, based on PAGASA and DOH guidance, and a notification in the device’s notification bar when device notifications are on. Keep this page open and the screen on. A phone cannot sound a web page that is closed or locked, and iPhones do not allow vibration from a web page.</p>
+    </fieldset>
+    <fieldset id="logSet" hidden>
+      <legend>Google Sheet</legend>
       <p class="hint" id="logStat" hidden><span class="dot" id="logDot"></span><span id="logText"></span></p>
     </fieldset>
   </div>
@@ -667,7 +670,7 @@ footer {
 const LEVELS = [
   { name: 'Safe',          min: -Infinity, range: 'below 27°C' },
   { name: 'Normal',         min: 27,        range: '27–32°C' },
-  { name: 'Caution', min: 33,        range: '33–39°C' },
+  { name: 'Caution',      min: 33,        range: '33–39°C' },
   { name: 'Danger',          min: 40,        range: '40–51°C' },
   { name: 'Extreme Danger',  min: 52,        range: '52°C and above' }
 ];
@@ -772,6 +775,13 @@ const MAX_POINTS = 4000;
 // reaches Danger, and the full alarm only after it has stayed in Danger for 2 minutes without a break.
 const FULL_ALERT_AFTER_MS = 2 * 60 * 1000;
 const FULL_ALERT_HOLD_MS = 30 * 1000;   // the full alarm stays this long after it drops below Danger
+// What to do at Danger and Extreme Danger. Based on PAGASA's heat index categories and the DOH heat advisories:
+// move to a cool, shaded or ventilated place, drink water often, avoid caffeine, alcohol and sugary drinks,
+// and limit time outdoors from 10 AM to 4 PM. Emergency numbers: 911, DOH 1555, Philippine Red Cross 143.
+const DANGER_TIPS = {
+  3: 'Heat exhaustion is likely and heat stroke is probable with continued activity. Move to a cool, shaded or air-conditioned place, drink water regularly (avoid coffee, soda and alcohol), and stay out of the sun from 10 AM to 4 PM.',
+  4: 'Heat stroke is imminent. Get to a cool, air-conditioned place now and stop all activity. If someone is confused, faints, or has hot, dry skin, call 911, DOH 1555 or Red Cross 143 and cool them with wet cloths and fanning.'
+};
 const ADVICE = [
   ['Conditions are comfortable.', 'Keep drinking water regularly.'],
   ['Fatigue is possible with prolonged exposure.', 'Drink water often and take breaks in the shade.'],
@@ -810,7 +820,7 @@ function describe(A) {
 
 // Data
 // hi is optional: when the ESP32 sends its own heat index we use it, so this page always matches the LCD.
-// sens is optional: [[t, h, hi] or null for each sensor], kept so the CSV can list every sensor.
+// sens is optional: [[t, h, hi] or null for each sensor].
 function addReading(ms, t, h, hi, sens) {
   if (!isFinite(t) || !isFinite(h)) return;
   const last = state.series[state.series.length - 1];
@@ -1039,16 +1049,36 @@ function hideOverlay() {
   stopSiren();
 }
 
-function notify(title, body) {
+// A notification in the phone or computer's notification bar. Browsers only allow this on secure pages
+// (https, or localhost). Android Chrome also needs a service worker (sw.js, registered below) to show it.
+async function notify(title, body) {
   try {
-    if (state.alertsOn && window.isSecureContext && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification(title, { body: body, tag: 'heatsense', requireInteraction: true });
+    if (!window.isSecureContext || !('Notification' in window) || Notification.permission !== 'granted') return false;
+    const opts = { body: body, tag: 'heatsense', renotify: true, requireInteraction: true, vibrate: [300, 150, 300] };
+    if (navigator.serviceWorker) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && reg.active) { await reg.showNotification(title, opts); return true; }
     }
-  } catch (e) {}
+    new Notification(title, opts);
+    return true;
+  } catch (e) { return false; }
 }
 
+function notifyStatus() {
+  const el = $('notifStat'), btn = $('notifOn');
+  if (!el) return;
+  btn.hidden = true;
+  if (!('Notification' in window)) el.textContent = 'This browser cannot show device notifications.';
+  else if (!window.isSecureContext) el.textContent = 'Device notifications are blocked because this page is on http. They work when the page is opened over https or localhost.';
+  else if (Notification.permission === 'granted') el.textContent = 'Device notifications are on. Danger alerts will also appear in the notification bar.';
+  else if (Notification.permission === 'denied') el.textContent = 'Device notifications are blocked. Allow notifications for this site in the browser settings.';
+  else { el.textContent = 'Device notifications are off.'; btn.hidden = false; }
+}
+
+if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
 function dangerText(A) {
-  return 'Heat index ' + A.curHI.toFixed(1) + '°C (' + LEVELS[A.level].name + '). Move somewhere cool and drink water.';
+  return 'Heat index ' + A.curHI.toFixed(1) + '°C (' + LEVELS[A.level].name + '). ' + DANGER_TIPS[A.level >= 4 ? 4 : 3];
 }
 
 // Heat is building but not dangerous yet
@@ -1062,8 +1092,21 @@ function earlyWarningAlert(A) {
 
 // The notice at the top of the page. It works on any page, unlike the system notification,
 // which browsers only allow on secure (https) pages.
-function showNotice(text) {
-  $('noticeText').textContent = text;
+function showNotice(head, tips) {
+  const box = $('noticeText');
+  box.textContent = '';
+  const h = document.createElement('strong');
+  h.textContent = head;
+  box.appendChild(h);
+  if (tips) {
+    const t = document.createElement('span');
+    t.className = 'notice-tips';
+    t.textContent = tips;
+    box.appendChild(t);
+    const src = document.createElement('small');
+    src.textContent = 'Based on PAGASA and DOH guidance.';
+    box.appendChild(src);
+  }
   $('notice').hidden = false;
 }
 
@@ -1077,9 +1120,8 @@ function shortDangerAlert(A) {
     beep(3);
     if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
   }
-  showNotice('The heat index reached Danger: ' + A.curHI.toFixed(1) + '°C. Move somewhere cool and drink water. ' +
-             'If it stays in Danger for 2 minutes, the full alert will show.');
-  notify('HeatSense: Heat index is dangerous', dangerText(A));
+  showNotice('Heat index ' + A.curHI.toFixed(1) + '°C: ' + LEVELS[A.level].name, DANGER_TIPS[A.level >= 4 ? 4 : 3]);
+  notify('HeatSense: ' + LEVELS[A.level].name + ' heat index', dangerText(A));
 }
 
 // Full alarm: the flashing red and black screen with the siren
@@ -1102,7 +1144,7 @@ function unlockAudio() {
     state.audioReady = true;
   } catch (e) {}
   if (navigator.vibrate) navigator.vibrate(1);
-  try { if (window.isSecureContext && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {}
+  try { if (window.isSecureContext && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(notifyStatus); } catch (e) {}
   updateEnableBar();
 }
 
@@ -1214,7 +1256,7 @@ function renderSensors(stale) {
 // Shows whether the ESP32 is saving the readings to the Google Sheet.
 function renderLog() {
   const p = $('logStat'), L = state.log;
-  if (!L || !L.on || state.demo) { p.hidden = true; return; }
+  if (!L || !L.on || state.demo) { p.hidden = true; $('logSet').hidden = true; return; }
   const ago = sec => sec < 90 ? Math.round(sec) + ' sec' : fmtMin(sec / 60);
   let cls = 'dot', txt;
   if (L.fails > 0) {
@@ -1230,6 +1272,7 @@ function renderLog() {
   $('logDot').className = cls;
   $('logText').textContent = txt;
   p.hidden = false;
+  $('logSet').hidden = false;
 }
 
 // Render
@@ -1392,62 +1435,10 @@ setInterval(() => {
   if (state.lastA && state.dangerStart !== null && (state.demo || state.fails === 0)) checkFullAlert(state.lastA);
 }, 1000);
 
-// Events
-const pad2 = n => String(n).padStart(2, '0');
-// Local time as "2026-11-13 14:05:30", which Excel reads as a date and time.
-const stamp = ms => { const d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); };
-const csvText = v => '"' + String(v).replace(/"/g, '""') + '"';
-
-// One row per reading: the time, each sensor's temperature / humidity / heat index, then the average.
-function toCSV() {
-  let n = state.sensors ? state.sensors.length : 0;
-  for (const p of state.series) if (p.s && p.s.length > n) n = p.s.length;
-  const head = ['Time'];
-  for (let i = 0; i < n; i++) {
-    const nm = state.sensors && state.sensors[i] && state.sensors[i].name ? ' ' + state.sensors[i].name : '';
-    const pre = 'S' + (i + 1) + nm;
-    head.push(csvText(pre + ' temp (°C)'), csvText(pre + ' humidity (%)'), csvText(pre + ' heat index (°C)'));
-  }
-  head.push('Average temp (°C)', 'Average humidity (%)', 'Average heat index (°C)', 'Level');
-  const rows = [head.join(',')];
-  for (const p of state.series) {
-    const row = [stamp(p.ms)];
-    for (let i = 0; i < n; i++) {
-      const x = p.s && p.s[i];
-      row.push(x ? x[0].toFixed(1) : '', x ? x[1].toFixed(1) : '', x ? x[2].toFixed(1) : '');   // empty = no reading
-    }
-    row.push(p.t.toFixed(1), p.h.toFixed(1), p.hi.toFixed(1), csvText(LEVELS[levelOf(p.hi)].name));
-    rows.push(row.join(','));
-  }
-  return rows.join('\r\n') + '\r\n';
-}
-
-function downloadCSV() {
-  if (!state.series.length) { alert('There are no readings to download yet. Connect to the ESP32 first.'); return; }
-  const d = new Date();
-  const name = 'heatsense' + (state.demo ? '-demo' : '') + '-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + '.csv';
-  // The first character (a byte order mark) makes Excel show the degree signs correctly.
-  const blob = new Blob(['\ufeff' + toCSV()], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-function clearData() {
-  if (!state.series.length) return;
-  if (!confirm('Clear the ' + state.series.length + ' readings saved on this page? This does not touch the ESP32 or your Google Sheet.')) return;
-  state.series = [];
-  try { localStorage.removeItem('hs_series'); } catch (e) {}
-  render();
-}
-
+// Setup
 buildRuler();
 try { $('addr').value = localStorage.getItem('hs_addr') || ''; } catch (e) {}
 loadSeries();
-$('exp').addEventListener('click', downloadCSV);
-$('clr').addEventListener('click', clearData);
 $('connForm').addEventListener('submit', e => { e.preventDefault(); connect(); });
 $('demoBtn').addEventListener('click', () => { if (state.demo) { stopDemo(true); render(); } else startDemo(); });
 $('snd').addEventListener('change', e => {
@@ -1457,6 +1448,14 @@ $('snd').addEventListener('change', e => {
 });
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, unlockAudio, { once: true, passive: true }));
 $('noticeX').addEventListener('click', hideNotice);
+$('notifOn').addEventListener('click', () => {
+  try { Notification.requestPermission().then(notifyStatus); } catch (e) {}
+});
+$('testNotif').addEventListener('click', async () => {
+  const ok = await notify('HeatSense: Test notification', 'This is only a test. A real alert shows the heat index and what to do.');
+  if (!ok) { notifyStatus(); showNotice('Device notification not sent', $('notifStat').textContent); }
+});
+notifyStatus();
 $('ovlX').addEventListener('click', () => { state.testing = false; hideOverlay(); });
 $('testAlert').addEventListener('click', () => {
   state.testing = true;

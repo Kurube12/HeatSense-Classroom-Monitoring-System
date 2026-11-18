@@ -42,8 +42,8 @@ const char* AP_SSID = "HeatSense";
 const char* AP_PASS = "heatsense123";
 
 // Used when JOIN_WIFI is true (the ESP32 only works with 2.4 GHz WiFi)
-const char* WIFI_SSID = "CAMS♡";
-const char* WIFI_PASS = "dikoalam!!";
+const char* WIFI_SSID = "TP-Link_2004";
+const char* WIFI_PASS = "13979928";
 
 // ===== GOOGLE SHEET LOGGING =====
 // Saves one row to a Google Sheet every LOG_MS: the time, each sensor's T / H / HI, the average and the level.
@@ -56,7 +56,7 @@ const char* WIFI_PASS = "dikoalam!!";
 // If the internet is down, rows wait in memory (up to 2 hours) and are sent when it comes back.
 // They are lost if the ESP32 restarts before they are sent.
 const bool LOG_TO_SHEET = true;
-const char* SHEET_URL = "https://script.google.com/macros/s/AKfycbxll2WBQoBvI25YNS846WT1C8_etgKIgsgx4bX9B5Gik-JEJTVtR0xHn8NFl0B_5i2uig/exec";   // looks like https://script.google.com/macros/s/.../exec
+const char* SHEET_URL = "https://script.google.com/macros/s/AKfycbwB-gzA776td0bWJS0nVugIGxvKATZXVs1_OoOXelVJe5M7hxL7Z3ZwILcLV-cQU6Tzeg/exec";   // looks like https://script.google.com/macros/s/.../exec
 const char* SHEET_KEY = "heatsense-password";       // must be the same as SECRET in the Google script
 const unsigned long LOG_MS = 60000;                      // save one row every minute
 
