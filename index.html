@@ -646,7 +646,7 @@ footer {
 </details>
 
 <footer>
-  Heat index levels follow PAGASA: Caution 27–32°C, Extreme caution 33–41°C, Danger 42–51°C, Extreme danger 52°C and above.
+  Heat index levels follow PAGASA: Caution 27–32°C, Extreme caution 33–39°C, Danger 40–51°C, Extreme danger 52°C and above.
   The reading is taken where the sensor sits, so direct sunlight on a person can feel hotter. This is a learning prototype, not a medical device.
 </footer>
 </div>
@@ -662,11 +662,11 @@ footer {
 <script>
 // ===== AI START =====
 const LEVELS = [
-  { name: 'Normal',          min: -Infinity, range: 'below 27°C' },
-  { name: 'Safe',         min: 27,        range: '27–32°C' },
-  { name: 'Caution',      min: 33,        range: '33–38°C' },
-  { name: 'Danger',          min: 39,        range: '39–51°C' },
-  { name: 'Extreme danger',  min: 52,        range: '52°C and above' }
+  { name: 'Safe',          min: -Infinity, range: 'below 27°C' },
+  { name: 'Normal',         min: 27,        range: '27–32°C' },
+  { name: 'Caution',      min: 33,        range: '33–39°C' },
+  { name: 'Danger',          min: 40,        range: '40–51°C' },
+  { name: 'Extreme Danger',  min: 52,        range: '52°C and above' }
 ];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
